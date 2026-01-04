@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>NEON LAMA: OVERDRIVE V3 - GRAND MASTER EDITION</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
+    <style>
+        :root { --p-color: #00f2ff; --e-color: #ff0055; --bg: #05050a; --coin: #ffd700; --glass: rgba(255, 255, 255, 0.1); --curr-neon: #00f2ff; --gm-color: #ff00ff; }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; touch-action: none; }
+        
+        /* [추가] 컨트롤러 이탈 및 화면 밀림 방지를 위한 바디 고정 */
+        body { 
+            margin: 0; 
+            background: var(--bg); 
+            color: #fff; 
+            font-family: 'Pretendard', sans-serif; 
+            overflow: hidden; 
+            height: 100vh; 
+            display: flex; 
+            flex-direction: column; 
+            position: fixed; 
+            width: 100%;
+        }
+        
+        .screen { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; z-index: 1000; padding: 20px; background: var(--bg); }
+        .active { display: flex; }
+        .glass-panel { background: rgba(20, 20, 30, 0.95); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 28px; padding: 25px; width: 100%; max-width: 340px; text-align: center; overflow-y: auto; max-height: 90vh; pointer-events: auto; }
+        
+        .neon-text { color: var(--p-color); text-shadow: 0 0 10px rgba(0, 242, 255, 0.7), 0 0 20px rgba(0, 242, 255, 0.3); font-weight: 800; }
+        .gm-text { color: var(--gm-color); text-shadow: 0 0 10px var(--gm-color); font-weight: 900; }
+        
+        .btn { width: 100%; padding: 14px; margin: 8px 0; border: none; border-radius: 14px; font-weight: 800; cursor: pointer; font-size: 0.9rem; transition: 0.1s; position: relative; pointer-events: auto; }
+        .btn:active { transform: scale(0.92); filter: brightness(1.3); }
+        .btn-main { background: var(--p-color); color: #000; box-shadow: 0 4px 0 #008899; }
+        .btn-sub { background: var(--glass); color: #fff; border: 1px solid rgba(255,255,255,0.1); }
+        .btn-sp { background: linear-gradient(45deg, #ff00ff, #00f2ff); color: #fff; }
+        input { width: 100%; padding: 15px; margin: 8px 0; border-radius: 12px; border: 1px solid var(--p-color); background: #000; color: var(--p-color); text-align: center; font-family: inherit; }
+        
+        .level-badge { background: var(--p-color); color: #000; padding: 5px 15px; border-radius: 20px; font-weight: 900; font-size: 1.1rem; margin: 10px 0; display: inline-block; }
+        .gm-badge { background: var(--gm-color); color: #fff; box-shadow: 0 0 15px var(--gm-color); }
+        
+        .shop-item { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); padding: 12px; border-radius: 15px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+        .shop-info { text-align: left; }
+        .shop-name { font-weight: bold; font-size: 0.9rem; color: var(--p-color); }
+        .shop-cost { font-size: 0.8rem; color: var(--coin); }
+
+        #gameUI { display: none; width: 100%; height: 100%; flex-direction: column; align-items: center; position: relative; background: #000; }
+        .game-header { width: 100%; padding: 10px; display: flex; justify-content: space-between; align-items: center; z-index: 10; background: rgba(0,0,0,0.8); }
+        .status-bar { position: absolute; top: 60px; display: flex; gap: 10px; z-index: 20; }
+        .boost-tag { padding: 4px 10px; border-radius: 10px; font-size: 0.8rem; font-weight: bold; background: rgba(255,255,255,0.2); display: none; border: 1px solid rgba(255,255,255,0.3); }
+
+        .canvas-container { flex: 1; display: flex; align-items: center; justify-content: center; width: 100%; position: relative; overflow: hidden; }
+        #msgLayer { position: absolute; top: 40%; color: var(--e-color); font-size: 1.8rem; font-weight: 900; display: none; z-index: 5000; text-align: center; width: 100%; pointer-events: none; text-shadow: 0 0 20px #ff0055; }
+        
+        .ctrl-container { height: 32vh; max-height: 260px; min-height: 200px; display: flex; align-items: center; justify-content: center; width: 100%; padding-bottom: env(safe-area-inset-bottom); background: rgba(255,255,255,0.02); }
+        .d-pad { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); width: 220px; height: 220px; gap: 15px; }
+        .pad-btn { background: rgba(255,255,255,0.08); border: 2px solid rgba(0,242,255,0.4); border-radius: 24px; display: flex; align-items: center; justify-content: center; font-size: 2rem; color: var(--p-color); transition: 0.1s; }
+        .pad-btn:active { background: rgba(0,242,255,0.4); transform: scale(0.85); box-shadow: 0 0 20px rgba(0,242,255,0.5); }
+
+        .stage-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin: 10px 0; }
+        .stage-btn { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; border-radius: 8px; font-weight: bold; background: #333; font-size: 0.8rem; cursor: pointer; }
+        .stage-active { border: 2px solid var(--p-color); color: var(--p-color); background: rgba(0,242,255,0.1); }
+
+        .blink { animation: blink-anim 1.5s infinite; }
+        @keyframes blink-anim { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+    </style>
+</head>
+<body>
+
+<div id="scrStart" class="screen active">
+    <div style="font-size: 5.5rem; margin-bottom: 10px; filter: drop-shadow(0 0 15px var(--p-color));">🦙</div>
+    <h1 style="color:var(--p-color); letter-spacing: 8px; margin-bottom: 5px; text-shadow: 0 0 20px rgba(0,242,255,0.5);">NEON LAMA</h1>
+    <button class="btn btn-main" style="width:280px; height: 70px; font-size: 1.4rem;" onclick="showScreen('scrAuth')">START</button>
+    <div class="blink neon-text" style="margin-top: 25px; font-size: 0.9rem;">CLICK TO START</div>
+</div>
+
+<div id="scrAuth" class="screen">
+    <div class="glass-panel">
+        <h2 class="neon-text">AGENT ACCESS</h2>
+        <input type="text" id="uId" placeholder="ID">
+        <input type="password" id="uPw" placeholder="PASSWORD">
+        <button class="btn btn-main" onclick="auth('login')">LOGIN</button>
+        <button class="btn btn-sub" onclick="auth('signup')">SIGN UP</button>
+    </div>
+</div>
+
+<div id="scrLobby" class="screen"><div class="glass-panel">
+    <h3 id="welcomeId" class="neon-text" style="margin:0;">AGENT</h3>
+    <div id="userTotalLv" class="level-badge">LV.1</div>
+    <div style="color:var(--coin); font-size: 1.1rem; margin-bottom: 10px;">💰 <span id="lobbyCoin">0</span></div>
+    <div id="normalStages" class="stage-grid"></div>
+    <button class="btn btn-main" onclick="startSelectedGame('NORMAL')">MISSION START</button>
+    <button class="btn btn-sp" onclick="showScreen('scrSpecial')">SPECIAL MODES</button>
+    <div style="display:flex; gap:10px;">
+        <button class="btn btn-sub" onclick="openShop()">🛒 SHOP</button>
+        <button class="btn btn-sub" onclick="openRanking()">🏆 RANK</button>
+    </div>
+    <button class="btn btn-sub" style="margin-top:10px; border: 1px solid #ff00ff; color: #ff00ff;" onclick="transferData()">🔄 CLOUD SYNC</button>
+</div></div>
+
+<div id="scrSpecial" class="screen"><div class="glass-panel">
+    <h2 id="specTitle" class="neon-text">SPECIAL MODE</h2>
+    <div style="font-size: 0.75rem; margin-bottom: 10px; color: #aaa; min-height: 2em;" id="specDesc">* 모드를 선택하세요</div>
+    <div id="specStages" class="stage-grid"></div>
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:5px;">
+        <button class="btn btn-sub" style="font-size:0.7rem;" onclick="setSpecMode('CRYSTAL')">💎 CRYSTAL</button>
+        <button class="btn btn-sub" style="font-size:0.7rem;" onclick="setSpecMode('SPEED')">🏃 SPEED</button>
+        <button class="btn btn-sub" style="font-size:0.7rem;" onclick="setSpecMode('FLAT')">🌍 FLAT</button>
+        <button class="btn btn-sub" style="font-size:0.7rem;" onclick="setSpecMode('CORRIDOR')">🛤️ CORRIDOR</button>
+        <button class="btn btn-sub" style="font-size:0.7rem;" onclick="setSpecMode('HORROR')">👻 HORROR</button>
+        <button class="btn btn-sp" style="font-size:0.7rem; grid-column: span 2;" onclick="setSpecMode('MASTER')">👹 MASTER MODE</button>
+    </div>
+    <button class="btn btn-main" style="margin-top:10px;" onclick="startSelectedGame(curSpecMode)">START SPECIAL</button>
+    <button class="btn btn-sub" onclick="showScreen('scrLobby')">BACK</button>
+</div></div>
+
+<div id="scrShop" class="screen"><div class="glass-panel">
+    <h2 class="neon-text">UPGRADE SHOP</h2>
+    <div style="color:var(--coin); margin-bottom:15px;">💰 <span id="shopCoin">0</span></div>
+    <div id="shopList"></div>
+    <button class="btn btn-sub" onclick="showScreen('scrLobby')">BACK</button>
+</div></div>
+
+<div id="scrRank" class="screen"><div class="glass-panel">
+    <h2 style="color:var(--coin);">TOP AGENTS</h2>
+    <div style="font-size:0.7rem; color:#aaa; margin-bottom:10px;">ALL MISSION STAGES 10<br>(EXCEPT CRYSTAL) REQUIRED FOR RANKING</div>
+    <div id="rankList"></div>
+    <button class="btn btn-sub" onclick="showScreen('scrLobby')">CLOSE</button>
+</div></div>
+
+<div id="gameUI">
+    <div class="game-header">
+        <div>❤️ <span id="gameHp">0</span> | <span id="timeKeyLabel">🔑</span> <span id="gameKeys">0</span></div>
+        <div id="gameTag" style="font-weight:bold; color:var(--curr-neon);">NORMAL 1</div>
+        <button class="btn-sub" style="padding:4px 12px; width:auto; border-radius:10px;" onclick="quitGame()">EXIT</button>
+    </div>
+    <div class="status-bar">
+        <div id="tagFreeze" class="boost-tag" style="background:#00f2ff; color:#000;">STUN 🔫</div>
+        <div id="tagBoost" class="boost-tag" style="background:#ffff00; color:#000;">BOOST ⚡</div>
+        <div id="tagShield" class="boost-tag" style="background:#00ff00; color:#000;">SHIELD 🛡️</div>
+    </div>
+    <div class="canvas-container">
+        <canvas id="gameCanvas"></canvas>
+        <div id="msgLayer"></div>
+    </div>
+    <div class="ctrl-container">
+        <div class="d-pad">
+            <div></div><div class="pad-btn" id="btnUp">▲</div><div></div>
+            <div class="pad-btn" id="btnLeft">◀</div><div></div><div class="pad-btn" id="btnRight">▶</div>
+            <div></div><div class="pad-btn" id="btnDown">▼</div><div></div>
+        </div>
+    </div>
+</div>
+
+<script>
+const DB_KEY = "NEON_LAMA_V101";
+let user = null, userData = null;
+let curSpecMode = 'CRYSTAL', selNormalStage = 1, selSpecStage = 1;
+let inputInterval = null;
+let moveQueued = { dx: 0, dy: 0 };
+
+const NEON_PALETTE = ["#00f2ff", "#00ff88", "#ff00ff", "#ffff00", "#ff4400", "#7700ff", "#ff0055"];
+
+let game = { 
+    active: false, isPausing: false, ts: 0, maze: [], mode: 'NORMAL', 
+    player: {}, enemies: [], color: "#00f2ff", freezeTimer: 0, boostTimer: 0, shieldTimer: 0,
+    timer: 0, masterSkillTimer: 1800 
+};
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+// --- AUTH & DATA ---
+function auth(m) {
+    const id = document.getElementById('uId').value.trim();
+    const pw = document.getElementById('uPw').value.trim();
+    if(!id) return;
+    let db = JSON.parse(localStorage.getItem(DB_KEY) || "{}");
+    if(m==='signup') {
+        if(db[id]) return alert("ID exists!");
+        db[id] = { pw, coins: 0, lastCrystalDate: "", up: {spd:0, hp:0, coin:0}, progress: { NORMAL:1, CRYSTAL:1, SPEED:1, FLAT:1, CORRIDOR:1, HORROR:1, MASTER:1 } };
+        localStorage.setItem(DB_KEY, JSON.stringify(db)); alert("Account Created!");
+    } else {
+        if(!db[id] || db[id].pw !== pw) return alert("Fail!");
+        user = id; userData = db[id]; if(!userData.progress.MASTER) userData.progress.MASTER=1; refreshLobby(); showScreen('scrLobby');
+    }
+}
+
+function transferData() {
+    const mode = prompt("동기화 모드를 선택하세요:\n1: 데이터 내보내기 (복사)\n2: 데이터 가져오기 (입력)");
+    if (mode === "1") {
+        const data = localStorage.getItem(DB_KEY);
+        const code = btoa(encodeURIComponent(data));
+        navigator.clipboard.writeText(code).then(() => alert("코드가 복사되었습니다!"));
+    } else if (mode === "2") {
+        const code = prompt("코드를 입력하세요:");
+        if (code) {
+            try {
+                const decoded = decodeURIComponent(atob(code));
+                localStorage.setItem(DB_KEY, decoded);
+                alert("성공! 재시작합니다."); location.reload();
+            } catch (e) { alert("잘못된 코드입니다."); }
+        }
+    }
+}
+
+// --- UI CONTROL ---
+function showScreen(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById('gameUI').style.display = 'none';
+    if(id === 'gameUI') { document.getElementById('gameUI').style.display = 'flex'; resizeCanvas(); }
+    else { document.getElementById(id).classList.add('active'); }
+}
+
+function refreshLobby() {
+    document.getElementById('lobbyCoin').innerText = Math.floor(userData.coins);
+    const totalLv = Math.min(50, Object.values(userData.progress).reduce((a,b)=>a+b, 0) - 7);
+    const badge = document.getElementById('userTotalLv');
+    badge.innerText = `LV.${totalLv} [${getTitle(totalLv)}]`;
+    if(totalLv >= 50) badge.classList.add('gm-badge');
+    document.getElementById('welcomeId').innerText = "AGENT " + user;
+    renderStages('normalStages', 'NORMAL');
+}
+
+function getTitle(lv) {
+    if (lv >= 50) return "GRAND MASTER";
+    if (lv >= 40) return "PLATINUM";
+    if (lv >= 30) return "GOLD";
+    if (lv >= 20) return "SILVER";
+    if (lv >= 10) return "BRONZE";
+    return "ROOKIE";
+}
+
+function renderStages(targetId, mode) {
+    const container = document.getElementById(targetId); container.innerHTML = "";
+    const currentProg = userData.progress[mode] || 1;
+    const selected = (mode === 'NORMAL') ? selNormalStage : selSpecStage;
+    let maxS = (mode === 'MASTER') ? 1 : 10;
+    for(let i=1; i<=maxS; i++) {
+        const b = document.createElement('div');
+        b.className = `stage-btn ${selected==i?'stage-active':''}`;
+        b.innerHTML = i + (i > currentProg ? '🔒' : '');
+        b.onclick = () => { if(i <= currentProg) { if(mode === 'NORMAL') selNormalStage = i; else selSpecStage = i; renderStages(targetId, mode); } };
+        container.appendChild(b);
+    }
+}
+
+function setSpecMode(m) {
+    curSpecMode = m; selSpecStage = 1;
+    const descMap = {
+        'CRYSTAL': '* 1일 1회 / 30초 생존 / 올-크리스탈 보너스',
+        'SPEED': '* 장애물이 적고 라마의 기본 속도가 매우 빠름',
+        'FLAT': '* 벽이 없는 무한 필드 (열쇠 수집)',
+        'CORRIDOR': '* 좁고 복잡한 복도 미로',
+        'HORROR': '* 전등 근처 시야만 확보됨',
+        'MASTER': '* 👹 1마리(4배속) / 생명-3 / 보상: 올-클리어'
+    };
+    document.getElementById('specTitle').innerText = m + " MODE";
+    document.getElementById('specDesc').innerText = descMap[m] || '';
+    renderStages('specStages', m);
+}
+
+// --- SHOP ---
+function openShop() {
+    document.getElementById('shopCoin').innerText = Math.floor(userData.coins);
+    const list = document.getElementById('shopList'); list.innerHTML = "";
+    const items = [{ key: 'spd', name: 'LAMA SPEED', icon: '⚡' }, { key: 'hp', name: 'MAX HP', icon: '❤️' }, { key: 'coin', name: 'COIN BONUS', icon: '💰' }];
+    items.forEach(item => {
+        const lv = userData.up[item.key]; const cost = (lv + 1) * 500;
+        const div = document.createElement('div'); div.className = 'shop-item';
+        div.innerHTML = `<div class="shop-info"><div class="shop-name">${item.icon} ${item.name} (LV.${lv})</div><div class="shop-cost">COST: ${cost}</div></div><button class="btn btn-main" style="width:80px; margin:0;" onclick="buyUpgrade('${item.key}', ${cost})">UP</button>`;
+        list.appendChild(div);
+    });
+    showScreen('scrShop');
+}
+function buyUpgrade(key, cost) {
+    if(userData.coins >= cost) { userData.coins -= cost; userData.up[key]++; saveDB(); openShop(); }
+    else alert("NEED MORE COINS!");
+}
+
+// --- MAZE ENGINE ---
+function generateControlMaze(size, mode) {
+    let maze = Array.from({length: size}, () => Array(size).fill(1));
+    if(mode === 'FLAT') { for(let y=1; y<size-1; y++) for(let x=1; x<size-1; x++) maze[y][x] = 0; } 
+    else {
+        const walk = (x, y) => {
+            maze[y][x] = 0;
+            const dirs = [[0,2],[0,-2],[2,0],[-2,0]].sort(()=>Math.random()-0.5);
+            for(let [dx,dy] of dirs) {
+                let nx=x+dx, ny=y+dy;
+                if(nx>0 && nx<size-1 && ny>0 && ny<size-1 && maze[ny][nx]===1) { maze[y+dy/2][x+dx/2]=0; walk(nx,ny); }
+            }
+        };
+        walk(1,1);
+        let dm = (mode === 'CORRIDOR') ? 0.3 : (mode === 'SPEED' ? 2.5 : 1.2);
+        for(let i=0; i < size * dm; i++) {
+            let rx = Math.floor(Math.random()*(size-2))+1, ry = Math.floor(Math.random()*(size-2))+1;
+            if(maze[ry][rx] === 1) maze[ry][rx] = 0;
+        }
+    }
+    if(mode === 'CRYSTAL') { for(let y=1; y<size-1; y++) for(let x=1; x<size-1; x++) if(maze[y][x]===0) maze[y][x]=3; }
+    maze[1][1] = 0; maze[size-2][size-2] = 0;
+    return maze;
+}
+
+// --- GAME LOGIC ---
+function initGame(mode) {
+    if(mode === 'CRYSTAL') {
+        const today = new Date().toDateString();
+        if(userData.lastCrystalDate === today) return alert("1일 1회만 가능합니다!");
+        userData.lastCrystalDate = today; saveDB();
+    }
+    game.mode = mode; game.active = true; game.isPausing = false;
+    game.freezeTimer = game.boostTimer = game.shieldTimer = 0;
+    game.masterSkillTimer = 1800;
+    const stage = mode === 'NORMAL' ? selNormalStage : selSpecStage;
+    game.color = (mode === 'HORROR') ? "#333" : (mode === 'MASTER' ? '#ff00ff' : NEON_PALETTE[(stage-1) % NEON_PALETTE.length]);
+    document.documentElement.style.setProperty('--curr-neon', game.color);
+    document.getElementById('gameTag').innerText = `${mode} ${stage}`;
+    document.getElementById('timeKeyLabel').innerText = (mode === 'CRYSTAL' ? "⏳" : "🔑");
+    
+    showScreen('gameUI');
+    const mSize = (mode==='CORRIDOR'?25:(mode==='MASTER'?21:13+(stage*2)));
+    game.ts = canvas.width / mSize;
+    game.maze = generateControlMaze(mSize, mode);
+    game.player = { x:1, y:1, vx:1, vy:1, hp:3+userData.up.hp, keys:0, exitReady:(mode==='CRYSTAL') };
+    
+    if(mode === 'CRYSTAL') game.timer = 1800;
+    else if(mode === 'MASTER') { placeItem(2, 6); placeItem(3, 50); placeItem(5, 10); placeItem(6, 10); placeItem(7, 10); }
+    else { placeItem(2, stage*2); placeItem(3, 5+(userData.up.coin*2)); placeItem(5, 2); placeItem(6, 2); placeItem(7, 1); }
+    
+    resetEnemies();
+    requestAnimationFrame(render);
+}
+
+function placeItem(v, n) {
+    let size = game.maze.length; let c=0;
+    while(c<n){ 
+        let rx=Math.floor(Math.random()*(size-2))+1, ry=Math.floor(Math.random()*(size-2))+1; 
+        if(game.maze[ry][rx]===0 && (rx>2||ry>2)){ game.maze[ry][rx]=v; c++; } 
+    }
+}
+
+function resetEnemies() {
+    if(game.mode === 'CRYSTAL') { game.enemies = []; return; }
+    game.enemies = [];
+    let count = (game.mode === 'MASTER') ? 1 : 1 + Math.floor((game.mode==='NORMAL'?selNormalStage:selSpecStage)/3);
+    for(let i=0; i<count; i++) game.enemies.push({ x:game.maze.length-2, y:game.maze.length-2, vx:game.maze.length-2, vy:game.maze.length-2, last:0 });
+}
+
+function moveAction(dx, dy) {
+    if(!game.active || game.isPausing) return;
+    let nx = game.player.x + dx, ny = game.player.y + dy;
+    if(game.maze[ny] && game.maze[ny][nx] !== 1) {
+        game.player.x = nx; game.player.y = ny;
+        const t = game.maze[ny][nx];
+        if(t===2) { game.player.keys++; game.maze[ny][nx]=0; if(game.player.keys >= (game.mode==='MASTER'?6: (game.mode==='NORMAL'?selNormalStage:selSpecStage)*2)) game.player.exitReady=true; }
+        else if(t===3) { userData.coins += (10+userData.up.coin*5); game.maze[ny][nx]=0; }
+        else if(t===5) { game.freezeTimer=400; game.maze[ny][nx]=0; }
+        else if(t===6) { game.boostTimer=400; game.maze[ny][nx]=0; }
+        else if(t===7) { game.shieldTimer=240; game.maze[ny][nx]=0; showMsg("SHIELD!", 1000, "#00ff00"); }
+        if(game.player.exitReady && nx === game.maze.length-2 && ny === game.maze.length-2) win();
+    }
+}
+
+function update() {
+    if(!game.active || game.isPausing) return;
+    game.player.vx += (game.player.x - game.player.vx) * 0.45;
+    game.player.vy += (game.player.y - game.player.vy) * 0.45;
+    
+    if(game.mode === 'CRYSTAL') { game.timer--; document.getElementById('gameKeys').innerText = Math.ceil(game.timer/60); if(game.timer<=0) win(); }
+    else { document.getElementById('gameKeys').innerText = game.player.keys; }
+    
+    if(game.freezeTimer>0) game.freezeTimer--; if(game.boostTimer>0) game.boostTimer--; if(game.shieldTimer>0) game.shieldTimer--;
+
+    if(game.mode === 'MASTER') {
+        game.masterSkillTimer--;
+        if(game.masterSkillTimer <= 0) {
+            game.masterSkillTimer = 1800;
+            if(game.shieldTimer <= 0) { showMsg("👹 EMP BLAST!!", 1500, "#ff00ff"); game.isPausing = true; setTimeout(() => game.isPausing=false, 1500); }
+        }
+    }
+
+    document.getElementById('tagFreeze').style.display = game.freezeTimer>0?'block':'none';
+    document.getElementById('tagBoost').style.display = game.boostTimer>0?'block':'none';
+    document.getElementById('tagShield').style.display = game.shieldTimer>0?'block':'none';
+
+    game.enemies.forEach(en => {
+        if(game.freezeTimer <= 0) {
+            en.vx += (en.x - en.vx) * 0.25; en.vy += (en.y - en.vy) * 0.25;
+            let moveDelay = (game.mode === 'MASTER') ? 90 : 350;
+            if(Date.now() - en.last > moveDelay) {
+                let path = findPath(Math.round(en.x), Math.round(en.y), game.player.x, game.player.y);
+                if(path) { en.x = path.x; en.y = path.y; } en.last = Date.now();
+            }
+        }
+        if(Math.abs(en.vx - game.player.vx) < 0.5 && Math.abs(en.vy - game.player.vy) < 0.5) handleCapture();
+    });
+    document.getElementById('gameHp').innerText = game.player.hp;
+}
+
+function handleCapture() {
+    if(game.freezeTimer>0 || game.shieldTimer>0) return;
+    game.isPausing = true; game.player.hp -= (game.mode==='MASTER'?3:1);
+    showMsg("CAPTURED!", 1500, "#ff0055");
+    setTimeout(() => {
+        if(game.player.hp <= 0) { alert("GAME OVER"); game.active=false; showScreen('scrLobby'); }
+        else { game.player.x=game.player.vx=1; game.player.y=game.player.vy=1; resetEnemies(); game.isPausing=false; }
+    }, 1500);
+}
+
+function win() {
+    game.active = false; stopMoveLoop();
+    if(game.mode === 'MASTER') { Object.keys(userData.progress).forEach(k => userData.progress[k]=10); showMsg("GRAND MASTER!", 3000, "#ff00ff"); }
+    else { if(userData.progress[game.mode] <= (game.mode==='NORMAL'?selNormalStage:selSpecStage)) userData.progress[game.mode]++; showMsg("CLEAR!", 2000, game.color); }
+    saveDB(); setTimeout(() => { refreshLobby(); showScreen('scrLobby'); }, 2500);
+}
+
+// --- CORE UTILS ---
+function findPath(sx, sy, tx, ty) {
+    let q = [[{x:sx, y:sy}]], v = new Set(); v.add(`${sx},${sy}`);
+    while(q.length > 0) {
+        let p = q.shift(), c = p[p.length-1];
+        if(c.x === tx && c.y === ty) return p[1];
+        for(let [dx,dy] of [[0,1],[0,-1],[1,0],[-1,0]]) {
+            let nx=c.x+dx, ny=c.y+dy;
+            if(game.maze[ny] && game.maze[ny][nx]!==1 && !v.has(`${nx},${ny}`)) { v.add(`${nx},${ny}`); q.push([...p, {x:nx, y:ny}]); }
+        }
+    } return null;
+}
+
+function draw() {
+    const ts = game.ts; ctx.fillStyle = "#000"; ctx.fillRect(0,0,canvas.width,canvas.height);
+    for(let y=0; y<game.maze.length; y++) for(let x=0; x<game.maze[y].length; x++) {
+        if(game.mode === 'HORROR' && Math.hypot(x - game.player.vx, y - game.player.vy) > 2.5) continue;
+        if(game.maze[y][x] === 1) { ctx.shadowBlur = 8; ctx.shadowColor = game.color; ctx.fillStyle = game.color; ctx.beginPath(); ctx.roundRect(x*ts+ts*0.1, y*ts+ts*0.1, ts*0.8, ts*0.8, ts*0.2); ctx.fill(); }
+        else { let item = ["", "", "🔑", "💎", "", "🔫", "⚡", "🛡️"][game.maze[y][x]]; if(item) drawEmoji(item, x, y); }
+    }
+    if(game.player.exitReady) drawEmoji("🏁", game.maze.length-2, game.maze.length-2);
+    if(game.shieldTimer > 0) ctx.globalAlpha = 0.5;
+    drawEmoji("🦙", game.player.vx, game.player.vy, game.boostTimer > 0);
+    ctx.globalAlpha = 1.0;
+    game.enemies.forEach(en => {
+        if(game.mode === 'HORROR' && Math.hypot(en.vx - game.player.vx, en.vy - game.player.vy) > 2.5) return;
+        drawEmoji(game.mode === 'MASTER' ? "👹" : "🐺", en.vx, en.vy, game.freezeTimer > 0);
+    });
+}
+
+function drawEmoji(e, x, y, glow=false) {
+    ctx.font = `${game.ts*0.8}px Arial`; ctx.textAlign="center"; ctx.textBaseline="middle";
+    if(glow) { ctx.shadowBlur = 15; ctx.shadowColor = "#00f2ff"; } else ctx.shadowBlur = 0;
+    ctx.fillText(e, x*game.ts + game.ts/2, y*game.ts + game.ts/2);
+}
+
+function resizeCanvas() {
+    const container = document.querySelector('.canvas-container');
+    const dSize = Math.min(container.clientWidth * 0.95, container.clientHeight * 0.95);
+    canvas.width = canvas.height = dSize;
+}
+
+function startSelectedGame(m) { initGame(m); }
+function quitGame() { if(confirm("QUIT?")) { game.active=false; showScreen('scrLobby'); } }
+function showMsg(t, d, c) { const l = document.getElementById('msgLayer'); l.innerHTML = t; l.style.color = c; l.style.display = 'block'; setTimeout(() => l.style.display = 'none', d); }
+function saveDB() { if(!user) return; let db=JSON.parse(localStorage.getItem(DB_KEY)||"{}"); db[user]=userData; localStorage.setItem(DB_KEY, JSON.stringify(db)); }
+
+function startMoveLoop() {
+    if(inputInterval) return;
+    moveAction(moveQueued.dx, moveQueued.dy);
+    let speed = game.boostTimer > 0 ? 50 : 130 - (userData.up.spd * 10);
+    inputInterval = setInterval(() => moveAction(moveQueued.dx, moveQueued.dy), speed);
+}
+function stopMoveLoop() { clearInterval(inputInterval); inputInterval = null; }
+
+function setupControls() {
+    const bind = (id, dx, dy) => {
+        const btn = document.getElementById(id);
+        btn.addEventListener('pointerdown', (e) => { e.preventDefault(); moveQueued = {dx, dy}; startMoveLoop(); });
+        btn.addEventListener('pointerup', stopMoveLoop);
+        btn.addEventListener('pointerleave', stopMoveLoop);
+    };
+    bind('btnUp', 0, -1); bind('btnDown', 0, 1); bind('btnLeft', -1, 0); bind('btnRight', 1, 0);
+}
+
+function openRanking() {
+    const db = JSON.parse(localStorage.getItem(DB_KEY) || "{}");
+    const rankingList = [];
+
+    Object.entries(db).forEach(([name, data]) => {
+        const prog = data.progress;
+        
+        // 1. 마스터 모드 클리어 여부 확인 (즉시 통과)
+        const isMasterCleared = prog.MASTER > 1;
+
+        // 2. 크리스탈 제외 모든 스테이지가 10단계 클리어 상태인지 확인
+        const isAllNormalCleared = 
+            prog.NORMAL > 10 && 
+            prog.SPEED > 10 && 
+            prog.FLAT > 10 && 
+            prog.CORRIDOR > 10 && 
+            prog.HORROR > 10;
+
+        // 마스터를 깼거나 모든 미션을 완료했을 때만 랭킹에 추가
+        if (isMasterCleared || isAllNormalCleared) {
+            const totalLv = Object.values(prog).reduce((a, b) => a + b, 0) - 7;
+            rankingList.push({ name, lv: totalLv, isGm: isMasterCleared });
+        }
+    });
+
+    // 레벨 높은 순으로 정렬
+    rankingList.sort((a, b) => b.lv - a.lv);
+
+    // 상위 5명 출력 (마스터 클리어 유저는 👹 표시)
+    document.getElementById('rankList').innerHTML = rankingList.slice(0, 5).map((p, i) => `
+        <div style="display:flex; justify-content:space-between; padding:10px; border-bottom:1px solid rgba(255,255,255,0.05);">
+            <span>${i + 1}. ${p.isGm ? '👹 ' : ''}${p.name}</span>
+            <span style="color:${p.isGm ? 'var(--gm-color)' : 'var(--p-color)'}">Lv.${p.lv}</span>
+        </div>
+    `).join('') || "<div style='padding:20px; color:#666;'>No Qualified Agents Yet</div>";
+    
+    showScreen('scrRank');
+}
+
+function render() { if(game.active) { update(); draw(); requestAnimationFrame(render); } }
+
+// [추가] 터치 확대 방지 로직 (브라우저 기본 동작 차단)
+document.addEventListener('touchstart', (e) => {
+    if (e.touches.length > 1) e.preventDefault();
+}, { passive: false });
+
+let lastTouchTime = 0;
+document.addEventListener('touchend', (e) => {
+    const now = Date.now();
+    if (now - lastTouchTime <= 300) e.preventDefault();
+    lastTouchTime = now;
+}, false);
+
+window.addEventListener('load', setupControls);
+window.addEventListener('resize', resizeCanvas);
+setInterval(saveDB, 5000);
+</script>
+</body>
+</html>
